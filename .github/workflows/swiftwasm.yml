@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: ["wasm32-wasi"]
 env:
-  SWIFT_VERSION: main-snapshot-2026-11-30
+  SWIFT_VERSION: main-snapshot-2026-12-01
   STACK_SIZE: 4194304
 permissions: {}
 defaults:
@@ -18,14 +18,14 @@ jobs:
       matrix:
         target:
           - sdk:
-              url: https://download.swift.org/development/wasm-sdk/swift-DEVELOPMENT-SNAPSHOT-2026-11-30-a/swift-DEVELOPMENT-SNAPSHOT-2026-11-30-a_wasm.artifactbundle.tar.gz
-              checksum: 08a8826e8034d2652ce245a9bcc6e0803eb751412e49532e071ea7023df93742
+              url: https://download.swift.org/development/wasm-sdk/swift-DEVELOPMENT-SNAPSHOT-2026-12-01-a/swift-DEVELOPMENT-SNAPSHOT-2026-12-01-a_wasm.artifactbundle.tar.gz
+              checksum: 3b59b921fe167d3233d266e7fcb432f46428a424f73997328a7cf1d227c187f8
               suffix: _wasm
             artifact-name: swift-format.wasm
             other-wasmopt-flags:
           - sdk:
-              url: https://download.swift.org/development/wasm-sdk/swift-DEVELOPMENT-SNAPSHOT-2026-11-30-a/swift-DEVELOPMENT-SNAPSHOT-2026-11-30-a_wasm.artifactbundle.tar.gz
-              checksum: 08a8826e8034d2652ce245a9bcc6e0803eb751412e49532e071ea7023df93742
+              url: https://download.swift.org/development/wasm-sdk/swift-DEVELOPMENT-SNAPSHOT-2026-12-01-a/swift-DEVELOPMENT-SNAPSHOT-2026-12-01-a_wasm.artifactbundle.tar.gz
+              checksum: 3b59b921fe167d3233d266e7fcb432f46428a424f73997328a7cf1d227c187f8
               suffix: _wasm-threads
             artifact-name: swift-format-threads.wasm
             other-wasmopt-flags: --enable-threads
@@ -97,13 +97,13 @@ jobs:
       matrix:
         target:
           - sdk:
-              url: https://download.swift.org/development/wasm-sdk/swift-DEVELOPMENT-SNAPSHOT-2026-11-30-a/swift-DEVELOPMENT-SNAPSHOT-2026-11-30-a_wasm.artifactbundle.tar.gz
-              checksum: 08a8826e8034d2652ce245a9bcc6e0803eb751412e49532e071ea7023df93742
+              url: https://download.swift.org/development/wasm-sdk/swift-DEVELOPMENT-SNAPSHOT-2026-12-01-a/swift-DEVELOPMENT-SNAPSHOT-2026-12-01-a_wasm.artifactbundle.tar.gz
+              checksum: 3b59b921fe167d3233d266e7fcb432f46428a424f73997328a7cf1d227c187f8
               suffix: _wasm
             toolset: wasi-test-toolset.json
           - sdk:
-              url: https://download.swift.org/development/wasm-sdk/swift-DEVELOPMENT-SNAPSHOT-2026-11-30-a/swift-DEVELOPMENT-SNAPSHOT-2026-11-30-a_wasm.artifactbundle.tar.gz
-              checksum: 08a8826e8034d2652ce245a9bcc6e0803eb751412e49532e071ea7023df93742
+              url: https://download.swift.org/development/wasm-sdk/swift-DEVELOPMENT-SNAPSHOT-2026-12-01-a/swift-DEVELOPMENT-SNAPSHOT-2026-12-01-a_wasm.artifactbundle.tar.gz
+              checksum: 3b59b921fe167d3233d266e7fcb432f46428a424f73997328a7cf1d227c187f8
               suffix: _wasm-threads
             toolset: wasi-threads-test-toolset.json
     runs-on: ubuntu-26.04-arm
