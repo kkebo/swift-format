@@ -36,6 +36,11 @@ private final class TokenStreamCreator: SyntaxVisitor {
   private let maxlinelength: Int
   private let selection: Selection
 
+  /// Indicates whether only whitespace changes should be made (as when linting). In this mode,
+  /// whitespace-like unexpected text (such as non-breaking spaces) is kept verbatim because the
+  /// `WhitespaceLinter` requires that the non-whitespace text of the output match the input.
+  private let whitespaceOnly: Bool
+
   /// The index of the most recently appended break, or nil when no break has been appended.
   private var lastBreakIndex: Int? = nil
 
@@ -81,10 +86,16 @@ private final class TokenStreamCreator: SyntaxVisitor {
   /// multiline string literal is not completely inside the selection.
   private var partiallySelectedMultilineStringBodyRanges = [Range<AbsolutePosition>]()
 
-  init(configuration: Configuration, selection: Selection, operatorTable: OperatorTable) {
+  init(
+    configuration: Configuration,
+    selection: Selection,
+    operatorTable: OperatorTable,
+    whitespaceOnly: Bool
+  ) {
     self.config = configuration
     self.selection = selection
     self.operatorTable = operatorTable
+    self.whitespaceOnly = whitespaceOnly
     self.maxlinelength = config.lineLength
     super.init(viewMode: .all)
   }
@@ -3083,7 +3094,8 @@ private final class TokenStreamCreator: SyntaxVisitor {
   /// using a `verbatim` formatting token. Any whitespace following the last garbage text in the
   /// trailing trivia will be discarded, with the assumption that the formatter will have inserted
   /// some kind of break there that would be more appropriate (and we want to avoid inserting
-  /// trailing whitespace on a line).
+  /// trailing whitespace on a line). Unexpected text that only contains whitespace (such as
+  /// non-breaking spaces) is treated like any other whitespace.
   ///
   /// The choices above are admittedly somewhat arbitrary, but given that garbage text in trailing
   /// trivia represents a malformed input (as opposed to garbage text in leading trivia, which has
@@ -3096,7 +3108,9 @@ private final class TokenStreamCreator: SyntaxVisitor {
       lastIndex = trailingTrivia.index(before: trailingTrivia.endIndex)
     } else {
       guard
-        let lastUnexpectedIndex = trailingTrivia.lastIndex(where: { $0.isUnexpectedText })
+        let lastUnexpectedIndex = trailingTrivia.lastIndex(where: {
+          $0.isUnexpectedText && !isNormalizableWhitespace($0)
+        })
       else {
         return
       }
@@ -3182,7 +3196,7 @@ private final class TokenStreamCreator: SyntaxVisitor {
         }
         appendToken(afterToken)
         if disableFormattingAfterMissingTrailingComma,
-          case .commaDelimitedRegionEnd(_, hasTrailingComma: false, _) = afterToken
+          case .commaDelimitedRegionEnd(_, hasTrailingComma: false, _, _) = afterToken
         {
           generateDisableFormattingIfNecessary(token.endPositionBeforeTrailingTrivia)
         }
@@ -3212,7 +3226,7 @@ private final class TokenStreamCreator: SyntaxVisitor {
     }
     return afterGroups.contains { group in
       group.contains { afterToken in
-        if case .commaDelimitedRegionEnd(_, hasTrailingComma: false, _) = afterToken {
+        if case .commaDelimitedRegionEnd(_, hasTrailingComma: false, _, _) = afterToken {
           return true
         }
         return false
@@ -3596,7 +3610,11 @@ private final class TokenStreamCreator: SyntaxVisitor {
         true,
         [
           .space(size: config.spacesBeforeEndOfLineComments, flexible: true),
-          .comment(Comment(kind: .line, leadingIndent: nil, text: text), wasEndOfLine: true),
+          .comment(
+            Comment(kind: .line, leadingIndent: nil, text: text),
+            wasEndOfLine: true,
+            position: startPosition
+          ),
           // There must be a break with a soft newline after the comment, but it's impossible to
           // know which kind of break must be used. Adding this newline is deferred until the
           // comment is added to the token stream.
@@ -3609,7 +3627,11 @@ private final class TokenStreamCreator: SyntaxVisitor {
         false,
         [
           .space(size: 1, flexible: true),
-          .comment(Comment(kind: .block, leadingIndent: nil, text: text), wasEndOfLine: false),
+          .comment(
+            Comment(kind: .block, leadingIndent: nil, text: text),
+            wasEndOfLine: false,
+            position: startPosition
+          ),
           // We place a size-0 break after the comment to allow a discretionary newline after
           // the comment if the user places one here but the comment is otherwise adjacent to a
           // text token.
@@ -3650,6 +3672,13 @@ private final class TokenStreamCreator: SyntaxVisitor {
     }
     // Never found a closing-scope token, so assume they're all opening-scope.
     return (beforeTokens, [])
+  }
+
+  /// Returns true if the given trivia piece is unexpected text containing only horizontal
+  /// whitespace (such as non-breaking spaces) that should be replaced with regular whitespace.
+  private func isNormalizableWhitespace(_ piece: TriviaPiece) -> Bool {
+    guard !whitespaceOnly, case .unexpectedText(let text) = piece else { return false }
+    return !text.isEmpty && text.allSatisfy { $0.isWhitespace && !$0.isNewline }
   }
 
   /// Partitions the given trailing trivia into two contiguous slices: the first containing only
@@ -3758,6 +3787,9 @@ private final class TokenStreamCreator: SyntaxVisitor {
         case .spaces, .tabs:
           cursorPosition += trivia[cursor].sourceLength
           cursor += 1
+        case .unexpectedText where isNormalizableWhitespace(trivia[cursor]):
+          cursorPosition += trivia[cursor].sourceLength
+          cursor += 1
         default:
           cursor = limit
         }
@@ -3844,7 +3876,8 @@ private final class TokenStreamCreator: SyntaxVisitor {
         appendToken(
           .comment(
             Comment(kind: kind, leadingIndent: leadingIndent, text: text),
-            wasEndOfLine: false
+            wasEndOfLine: false,
+            position: position
           )
         )
         if let run = activeCommentRun {
@@ -3875,7 +3908,13 @@ private final class TokenStreamCreator: SyntaxVisitor {
         if index > 0 || isStartOfFile {
           let isStandaloneLeadingComment = leadingIndent != nil || isStartOfFile
           generateEnableFormattingIfNecessary(position..<position + piece.sourceLength)
-          appendToken(.comment(Comment(kind: .block, leadingIndent: leadingIndent, text: text), wasEndOfLine: false))
+          appendToken(
+            .comment(
+              Comment(kind: .block, leadingIndent: leadingIndent, text: text),
+              wasEndOfLine: false,
+              position: position
+            )
+          )
           generateDisableFormattingIfNecessary(position + piece.sourceLength)
           // There is always a break after the comment to allow a discretionary newline after it.
           var breakSize = 0
@@ -3904,7 +3943,13 @@ private final class TokenStreamCreator: SyntaxVisitor {
 
       case .docBlockComment(let text):
         generateEnableFormattingIfNecessary(position..<position + piece.sourceLength)
-        appendToken(.comment(Comment(kind: .docBlock, leadingIndent: leadingIndent, text: text), wasEndOfLine: false))
+        appendToken(
+          .comment(
+            Comment(kind: .docBlock, leadingIndent: leadingIndent, text: text),
+            wasEndOfLine: false,
+            position: position
+          )
+        )
         generateDisableFormattingIfNecessary(position + piece.sourceLength)
         appendNewlines(.soft)
         isStartOfFile = false
@@ -3948,6 +3993,13 @@ private final class TokenStreamCreator: SyntaxVisitor {
           generateDisableFormattingIfNecessary(run.endPosition)
           activeNewlineRun = nil
         }
+
+      case .unexpectedText(let text) where isNormalizableWhitespace(piece):
+        // Whitespace characters that Swift doesn't treat as whitespace, like non-breaking spaces,
+        // are lexed as unexpected text. Treat them like spaces so that the pretty printer replaces
+        // them with the correct indentation and spacing.
+        guard leadingIndent == .spaces(0) else { break }
+        leadingIndent = .spaces(text.count)
 
       case .unexpectedText(let text):
         // Garbage text in leading trivia might be something meaningful that would be disruptive to
@@ -4109,12 +4161,12 @@ private final class TokenStreamCreator: SyntaxVisitor {
         canMergeNewlinesIntoLastBreak = false
         tokens.append(token)
         return
-      case (.break(let breakKind, _, .soft(1, _)), .comment(let c2, _))
+      case (.break(let breakKind, _, .soft(1, _)), .comment(let c2, _, _))
       where breakAllowsCommentMerge(breakKind) && (c2.kind == .docLine || c2.kind == .line):
         // we are search for the pattern of [line comment] - [soft break 1] - [line comment]
         // where the comment type is the same; these can be merged into a single comment
         if let nextToLast = tokens.dropLast().last,
-          case let .comment(c1, false) = nextToLast,
+          case let .comment(c1, false, position) = nextToLast,
           c1.kind == c2.kind,
           c1.leadingIndent != nil,
           c2.leadingIndent != nil
@@ -4123,7 +4175,11 @@ private final class TokenStreamCreator: SyntaxVisitor {
           mergedComment.addText(c2.text)
           tokens.removeLast()  // remove the soft break
           // replace the original comment with the merged one
-          tokens[tokens.count - 1] = .comment(mergedComment, wasEndOfLine: false)
+          tokens[tokens.count - 1] = .comment(
+            mergedComment,
+            wasEndOfLine: false,
+            position: position
+          )
 
           // need to fix lastBreakIndex because we just removed the last break
           lastBreakIndex = tokens.lastIndex(where: {
@@ -4729,13 +4785,19 @@ private final class TokenStreamCreator: SyntaxVisitor {
         ignoredTokens.insert(trailingComma)
       }
       before(node.first?.firstToken(viewMode: .sourceAccurate), tokens: .commaDelimitedRegionStart)
-      let endToken =
-        Token.commaDelimitedRegionEnd(
-          isCollection: isCollectionLiteral,
-          hasTrailingComma: lastElement.trailingComma != nil,
-          isSingleElement: node.first == lastElement
-        )
-      after(node.lastNodeForTrailingComma?.lastToken(viewMode: .sourceAccurate), tokens: [endToken])
+      if let lastToken = node.lastNodeForTrailingComma?.lastToken(viewMode: .sourceAccurate) {
+        let position =
+          lastElement.trailingComma?.positionAfterSkippingLeadingTrivia
+          ?? lastToken.endPositionBeforeTrailingTrivia
+        let endToken =
+          Token.commaDelimitedRegionEnd(
+            isCollection: isCollectionLiteral,
+            hasTrailingComma: lastElement.trailingComma != nil,
+            isSingleElement: node.first == lastElement,
+            position: position
+          )
+        after(lastToken, tokens: [endToken])
+      }
     }
   }
 }
@@ -4776,7 +4838,8 @@ extension Syntax {
     return TokenStreamCreator(
       configuration: configuration,
       selection: selection,
-      operatorTable: operatorTable
+      operatorTable: operatorTable,
+      whitespaceOnly: whitespaceOnly
     ).makeStream(from: commentsMoved)
   }
 }

@@ -14,6 +14,7 @@ Here's the list of available rules:
 - [AlwaysUseLiteralForEmptyCollectionInit](#AlwaysUseLiteralForEmptyCollectionInit)
 - [AlwaysUseLowerCamelCase](#AlwaysUseLowerCamelCase)
 - [AmbiguousTrailingClosureOverload](#AmbiguousTrailingClosureOverload)
+- [AvoidConjunctionsInSwiftTestingExpectations](#AvoidConjunctionsInSwiftTestingExpectations)
 - [AvoidRetroactiveConformances](#AvoidRetroactiveConformances)
 - [BeginDocumentationCommentWithOneLineSummary](#BeginDocumentationCommentWithOneLineSummary)
 - [DoNotUseSemicolons](#DoNotUseSemicolons)
@@ -95,10 +96,34 @@ Lint: If an identifier contains underscores or begins with a capital letter, a l
 
 Overloads with only a closure argument should not be disambiguated by parameter labels.
 
+Overloads whose closure parameters have different effects (`async`, `throws`, or a typed
+`throws(E)` versus an untyped `throws`) are not considered ambiguous, because the compiler ranks
+them by those effects and by what the closure's body uses. For example, a trailing closure that
+neither `await`s nor `throw`s resolves to the overload whose closure is neither `async` nor
+throwing, so the other overload is only chosen when the closure's body needs it.
+
 Lint: If two overloaded functions with one closure parameter appear in the same scope, a lint
       error is raised.
 
 `AmbiguousTrailingClosureOverload` is a linter-only rule.
+
+### AvoidConjunctionsInSwiftTestingExpectations
+
+Conditions in a Swift Testing `#expect` should not be combined with `&&`.
+
+When several conditions are combined with `&&` in a single `#expect`, evaluation stops at the
+first condition that is false, so the failure does not say whether any of the later conditions
+would have failed as well. Checking each condition with its own `#expect` reports every failing
+condition independently.
+
+If a later condition only makes sense when an earlier one holds (for example, checking that a
+collection is non-empty before reading its first element), use `try #require` for the earlier
+condition instead.
+
+Lint: If the condition of an `#expect` is a top-level `&&` conjunction, a lint finding is
+      emitted.
+
+`AvoidConjunctionsInSwiftTestingExpectations` is a linter-only rule.
 
 ### AvoidRetroactiveConformances
 
