@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: ["wasm32-wasi-release/6.4.x"]
 env:
-  SWIFT_VERSION: 6.4.x-snapshot-2026-12-04
+  SWIFT_VERSION: 6.4.x-snapshot-2026-12-18
   STACK_SIZE: 4194304
 permissions: {}
 defaults:
@@ -18,8 +18,8 @@ jobs:
       matrix:
         target:
           - sdk:
-              url: https://download.swift.org/swift-6.4.x-branch/wasm-sdk/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-12-04-a/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-12-04-a_wasm.artifactbundle.tar.gz
-              checksum: 7f3f282ee5e1733fd871fabeaa0b7d3422fbda6b54c72aa2ab19988550abc563
+              url: https://download.swift.org/swift-6.4.x-branch/wasm-sdk/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-12-18-a/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-12-18-a_wasm.artifactbundle.tar.gz
+              checksum: 2be1ea4c655ff1eb82681b744aef34d2af9c4c58354c659a73bdb41097502917
             artifact-name: swift-format.wasm
             other-wasmopt-flags:
     runs-on: ubuntu-24.04-arm
@@ -87,8 +87,8 @@ jobs:
       matrix:
         target:
           - sdk:
-              url: https://download.swift.org/swift-6.4.x-branch/wasm-sdk/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-12-04-a/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-12-04-a_wasm.artifactbundle.tar.gz
-              checksum: 7f3f282ee5e1733fd871fabeaa0b7d3422fbda6b54c72aa2ab19988550abc563
+              url: https://download.swift.org/swift-6.4.x-branch/wasm-sdk/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-12-18-a/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-12-18-a_wasm.artifactbundle.tar.gz
+              checksum: 2be1ea4c655ff1eb82681b744aef34d2af9c4c58354c659a73bdb41097502917
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
